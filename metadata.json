@@ -1,0 +1,6 @@
+{
+  "name": "ท็อปแลนด์อาเขต",
+  "description": "ระบบหน้าร้านและคลังสินค้าออนไลน์ครบวงจรสำหรับท็อปแลนด์อาเขต พร้อมระบบสมาชิก เอที พอยต์ ตัดสต็อกอัตโนมัติ และรายงานแดชบอร์ด",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
