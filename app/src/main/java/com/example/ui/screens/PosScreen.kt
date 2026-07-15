@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.Product
 import com.example.data.model.Member
 import com.example.ui.ToplandViewModel
+import com.example.ui.Screen
 import com.example.ui.theme.*
 import java.util.Locale
 import androidx.compose.ui.geometry.Offset
@@ -57,14 +59,17 @@ fun PosScreen(viewModel: ToplandViewModel) {
     val isTaxInvoiceRequested by viewModel.isTaxInvoiceRequested.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("ทั้งหมด") }
     var showMemberSearch by remember { mutableStateOf(false) }
     var memberQuery by remember { mutableStateOf("") }
 
     var showPromptPayQrDialog by remember { mutableStateOf(false) }
 
-    // Filtered POS products
+    // Filtered POS products with Category filtering
     val filteredProducts = products.filter { product ->
-        product.name.contains(searchQuery, ignoreCase = true) || product.barcode.contains(searchQuery)
+        val matchesSearch = product.name.contains(searchQuery, ignoreCase = true) || product.barcode.contains(searchQuery)
+        val matchesCategory = selectedCategory == "ทั้งหมด" || product.category.startsWith(selectedCategory)
+        matchesSearch && matchesCategory
     }
 
     // Filtered members for linkage
@@ -77,7 +82,7 @@ fun PosScreen(viewModel: ToplandViewModel) {
         val isWideScreen = maxWidth > 768.dp
 
         if (isWideScreen) {
-            // Wide Screen: Products Left, Cart Right
+            // Wide Screen: Products Left, Cart Right (Side-by-side)
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -89,9 +94,35 @@ fun PosScreen(viewModel: ToplandViewModel) {
                     modifier = Modifier
                         .weight(1.2f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     PosHeaderSection(viewModel = viewModel, searchQuery = searchQuery, onSearchChange = { searchQuery = it })
+
+                    // Interactive Category Horizontal Bar
+                    val categories = listOf("ทั้งหมด") + products.map { it.category.substringBefore(" (") }.distinct()
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(categories) { category ->
+                            val isSelected = selectedCategory == category
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (isSelected) ToplandPurple else ToplandPurpleContainer.copy(alpha = 0.5f))
+                                    .clickable { selectedCategory = category }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = category,
+                                    color = if (isSelected) Color.White else ToplandPurple,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
 
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(160.dp),
@@ -105,7 +136,7 @@ fun PosScreen(viewModel: ToplandViewModel) {
                     }
                 }
 
-                // Cart / Checkout Panel
+                // Cart / Checkout Panel (on the right)
                 Card(
                     modifier = Modifier
                         .weight(0.8f)
@@ -133,19 +164,54 @@ fun PosScreen(viewModel: ToplandViewModel) {
                 }
             }
         } else {
-            // Mobile screen: Stacked layout with tabs or scrollable list
-            Column(
+            // Mobile Screen: Full-screen Product List + Sticky Floating Bottom Cart Summary
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(12.dp)
             ) {
-                PosHeaderSection(viewModel = viewModel, searchQuery = searchQuery, onSearchChange = { searchQuery = it })
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = if (cart.isNotEmpty()) 76.dp else 0.dp), // space for floating bar
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PosHeaderSection(viewModel = viewModel, searchQuery = searchQuery, onSearchChange = { searchQuery = it })
 
-                // Switch tabs or scroll to cart at bottom. Let's make it a beautiful vertical split!
-                Column(modifier = Modifier.weight(1.1f)) {
-                    Text("เลือกสินค้าหน้าร้าน (ค้าปลีกและส่ง)", fontWeight = FontWeight.Bold, color = ToplandPurple, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    // Horizontal Category List
+                    val categories = listOf("ทั้งหมด") + products.map { it.category.substringBefore(" (") }.distinct()
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        items(categories) { category ->
+                            val isSelected = selectedCategory == category
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (isSelected) ToplandPurple else ToplandPurpleContainer.copy(alpha = 0.5f))
+                                    .clickable { selectedCategory = category }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = category,
+                                    color = if (isSelected) Color.White else ToplandPurple,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = if (selectedCategory == "ทั้งหมด") "เลือกสินค้าหน้าร้าน (ค้าปลีกและส่ง)" else "หมวดหมู่: $selectedCategory",
+                        fontWeight = FontWeight.Bold,
+                        color = ToplandPurple,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -158,32 +224,66 @@ fun PosScreen(viewModel: ToplandViewModel) {
                     }
                 }
 
-                Divider(color = Color(0xFFE5E0EB))
-
-                // Bottom Cart preview
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.9f)
-                        .border(1.dp, ToplandBorder, RoundedCornerShape(16.dp)),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    CartCheckoutPanel(
-                        viewModel = viewModel,
-                        cart = cart,
-                        cartSummary = cartSummary,
-                        selectedMember = selectedMember,
-                        paymentMethod = paymentMethod,
-                        isTaxInvoiceRequested = isTaxInvoiceRequested,
-                        onMemberSearchClick = { showMemberSearch = true },
-                        onCheckoutClick = {
-                            if (paymentMethod.contains("PromptPay")) {
-                                showPromptPayQrDialog = true
-                            } else {
-                                viewModel.checkout()
+                // Sticky/Floating Bottom Cart Summary Bar
+                if (cart.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp, start = 4.dp, end = 4.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, ToplandPurple.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                            .clickable { viewModel.setScreen(Screen.CART) },
+                        colors = CardDefaults.cardColors(containerColor = ToplandPurple),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge(containerColor = ToplandRed, contentColor = Color.White) {
+                                            Text("${cartSummary.totalQuantity}")
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ShoppingCart,
+                                        contentDescription = "ตะกร้าสินค้า",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text("สินค้าในตะกร้า", fontSize = 10.sp, color = Color.White.copy(alpha = 0.8f))
+                                    Text(
+                                        text = String.format(Locale.US, "฿%,.2f", cartSummary.finalPrice),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("ดูตะกร้าและชำระเงิน", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Icon(
+                                    imageVector = Icons.Default.Payments,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
-                    )
+                    }
                 }
             }
         }
